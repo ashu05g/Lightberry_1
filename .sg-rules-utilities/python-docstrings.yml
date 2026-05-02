@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: python-docstrings
+language: python
+rule:
+  all:
+    - kind: expression_statement
+    - nthChild: 1
+    - has:
+        kind: string
+        stopBy: end
+    - any:
+        - inside:
+            kind: module
+            stopBy: neighbor
+        - inside:
+            kind: block
+            stopBy: neighbor
+            inside:
+              any:
+                - kind: function_definition
+                - kind: class_definition
+              stopBy: neighbor

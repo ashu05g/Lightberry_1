@@ -1,0 +1,21 @@
+id: inline-single-use-attribute-assignment
+valid:
+  - |
+    return str(ip) if (ip := interfaces[0].network_i_p) else None
+  # This is valid because the assignment is not adjacent to the return.
+  - |
+    first = interfaces[0]
+    print(first)
+    return str(ip) if (ip := first.network_i_p) else None
+  # This is valid because first is used in the consequence too.
+  - |
+    first = interfaces[0]
+    return str(first) if (ip := first.network_i_p) else None
+  # This is valid because first is used in the fallback too.
+  - |
+    first = interfaces[0]
+    return str(ip) if (ip := first.network_i_p) else first
+invalid:
+  - |
+    first = interfaces[0]
+    return str(ip) if (ip := first.network_i_p) else None

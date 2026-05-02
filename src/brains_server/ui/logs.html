@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Session Logs</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        background: #0f172a;
+        color: #e2e8f0;
+        font-family:
+          "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+        font-size: 13px;
+        overflow: hidden;
+      }
+
+      #header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 40px;
+        background: #1e293b;
+        border-bottom: 1px solid #334155;
+        display: flex;
+        align-items: center;
+        padding: 0 16px;
+        gap: 12px;
+        z-index: 10;
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #64748b;
+      }
+
+      .status-dot.connected {
+        background: #22c55e;
+        box-shadow: 0 0 6px #22c55e;
+      }
+
+      .status-dot.disconnected {
+        background: #ef4444;
+      }
+
+      #status-text {
+        font-size: 12px;
+        color: #94a3b8;
+      }
+
+      #session-label {
+        font-size: 12px;
+        color: #64748b;
+        margin-left: auto;
+      }
+
+      #save-btn {
+        font-size: 12px;
+        padding: 4px 12px;
+        border: 1px solid #334155;
+        border-radius: 4px;
+        background: #1e293b;
+        color: #e2e8f0;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      #save-btn:hover {
+        background: #334155;
+      }
+
+      #save-btn.saved {
+        border-color: #22c55e;
+        color: #22c55e;
+        cursor: default;
+      }
+
+      #session-status {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 3px;
+        display: none;
+      }
+
+      #session-status.ended {
+        display: inline;
+        background: rgba(239, 68, 68, 0.15);
+        color: #ef4444;
+      }
+
+      #session-status.saved {
+        display: inline;
+        background: rgba(251, 146, 60, 0.15);
+        color: #fb923c;
+      }
+
+      /* ---- Video panel (left column) ---- */
+
+      #video-panel {
+        width: 320px;
+        flex-shrink: 0;
+        background: #000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        border-right: 1px solid #334155;
+      }
+
+      #video-panel.visible {
+        display: flex;
+      }
+
+      #video-canvas {
+        max-width: 100%;
+        max-height: 100%;
+      }
+
+      /* ---- Two-panel layout ---- */
+
+      #panels {
+        position: fixed;
+        top: 40px;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+      }
+
+      #log-container {
+        flex: 1;
+        overflow-y: auto;
+        padding: 8px 16px;
+        min-width: 0;
+      }
+
+      /* ---- Warnings sidebar ---- */
+
+      #warnings-panel {
+        width: 380px;
+        flex-shrink: 0;
+        border-left: 1px solid #334155;
+        display: flex;
+        flex-direction: column;
+        background: #0f172a;
+        transition: margin-right 0.2s ease;
+      }
+
+      #warnings-panel.collapsed {
+        margin-right: -380px;
+      }
+
+      #warnings-header {
+        height: 32px;
+        background: #1e293b;
+        border-bottom: 1px solid #334155;
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        gap: 8px;
+        flex-shrink: 0;
+        font-size: 12px;
+        color: #94a3b8;
+      }
+
+      #warnings-header span {
+        font-weight: 600;
+      }
+
+      #warning-count {
+        font-size: 11px;
+        padding: 1px 6px;
+        border-radius: 8px;
+        background: rgba(239, 68, 68, 0.2);
+        color: #ef4444;
+        min-width: 20px;
+        text-align: center;
+      }
+
+      #warning-count.zero {
+        background: rgba(100, 116, 139, 0.2);
+        color: #64748b;
+      }
+
+      #warning-container {
+        flex: 1;
+        overflow-y: auto;
+        padding: 8px 12px;
+      }
+
+      /* Toggle tab on the edge of the warnings panel */
+
+      #warnings-toggle {
+        position: fixed;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 20;
+        writing-mode: vertical-rl;
+        background: #1e293b;
+        border: 1px solid #334155;
+        border-right: none;
+        border-radius: 4px 0 0 4px;
+        padding: 10px 6px;
+        font-size: 11px;
+        color: #94a3b8;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: right 0.2s ease;
+      }
+
+      #warnings-toggle:hover {
+        background: #334155;
+      }
+
+      #warnings-toggle .badge {
+        writing-mode: horizontal-tb;
+        font-size: 10px;
+        padding: 1px 5px;
+        border-radius: 7px;
+        background: rgba(239, 68, 68, 0.2);
+        color: #ef4444;
+      }
+
+      #warnings-toggle .badge.zero {
+        background: rgba(100, 116, 139, 0.2);
+        color: #64748b;
+      }
+
+      /* When panel is open, shift toggle to sit at the panel edge */
+      body:not(.warnings-collapsed) #warnings-toggle {
+        right: 380px;
+      }
+
+      /* ---- Shared log entry styles ---- */
+
+      .log-entry {
+        display: flex;
+        gap: 12px;
+        padding: 2px 0;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .log-entry.streaming {
+        background: rgba(56, 189, 248, 0.05);
+        border-left: 2px solid rgba(56, 189, 248, 0.3);
+        padding-left: 8px;
+        margin-left: -10px;
+      }
+
+      .log-entry.finalized {
+        background: none;
+        border-left: none;
+        padding-left: 0;
+        margin-left: 0;
+      }
+
+      .log-entry.warning-entry {
+        color: #fbbf24;
+      }
+
+      .log-entry.error-entry {
+        color: #ef4444;
+      }
+
+      .log-ts {
+        color: #475569;
+        flex-shrink: 0;
+        min-width: 100px;
+      }
+
+      .log-ch {
+        flex-shrink: 0;
+        min-width: 100px;
+        font-weight: 600;
+      }
+
+      .log-msg {
+        color: #e2e8f0;
+      }
+
+      .warning-entry .log-msg {
+        color: #fbbf24;
+      }
+
+      .error-entry .log-msg {
+        color: #ef4444;
+      }
+
+      /* ---- Scrollbar styling ---- */
+
+      #log-container::-webkit-scrollbar,
+      #warning-container::-webkit-scrollbar {
+        width: 8px;
+      }
+      #log-container::-webkit-scrollbar-track,
+      #warning-container::-webkit-scrollbar-track {
+        background: #0f172a;
+      }
+      #log-container::-webkit-scrollbar-thumb,
+      #warning-container::-webkit-scrollbar-thumb {
+        background: #334155;
+        border-radius: 4px;
+      }
+      #log-container::-webkit-scrollbar-thumb:hover,
+      #warning-container::-webkit-scrollbar-thumb:hover {
+        background: #475569;
+      }
+    </style>
+  </head>
+  <body class="warnings-collapsed">
+    <div id="header">
+      <div id="status-dot" class="status-dot disconnected"></div>
+      <span id="status-text">Disconnected</span>
+      <span id="session-status"></span>
+      <span id="session-label"></span>
+      <button id="save-btn" onclick="saveLogs()">Save Logs</button>
+    </div>
+
+    <div id="panels">
+      <div id="video-panel">
+        <canvas id="video-canvas"></canvas>
+      </div>
+      <div id="log-container"></div>
+      <div id="warnings-panel" class="collapsed">
+        <div id="warnings-header">
+          <span>Warnings</span>
+          <span id="warning-count" class="zero">0</span>
+        </div>
+        <div id="warning-container"></div>
+      </div>
+    </div>
+
+    <div id="warnings-toggle" onclick="toggleWarnings()">
+      <span class="badge zero" id="toggle-badge">0</span>
+      Warnings
+    </div>
+
+    <script>
+      // Extract session ID and show it in the header
+      const sid =
+        window.location.pathname.split("/sessions/")[1]?.split("/")[0] ||
+        "unknown";
+      document.getElementById("session-label").textContent = "Session: " + sid;
+      document.title = "Logs \u2014 " + sid.substring(0, 8);
+    </script>
+    <script src="/logs.js?v=2"></script>
+  </body>
+</html>

@@ -1,0 +1,26 @@
+id: prefer-conditional-return
+valid:
+  - |
+    return host.instance_group_name if host.instance_group_name is not None else "No instance group"
+  - |
+    if host.instance_group_name is not None:
+      print(host.instance_group_name)
+      return host.instance_group_name
+    return "No instance group"
+  - |
+    if host.instance_group_name is not None:
+      return host.instance_group_location
+    return "No instance group"
+  - |
+    if host.instance_group_name:
+      return host.instance_group_name
+    return "No instance group"
+invalid:
+  - |
+    if host.instance_group_name is not None:
+      return host.instance_group_name
+    return "No instance group"
+  - |
+    if name is not None:
+      return name
+    return "No instance group"

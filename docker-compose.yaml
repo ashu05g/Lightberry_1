@@ -1,0 +1,77 @@
+services:
+  postgres:
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_DB: lightberry
+      POSTGRES_PASSWORD: lightberry
+      POSTGRES_USER: lightberry
+    healthcheck:
+      interval: 5s
+      retries: 20
+      test:
+        - CMD-SHELL
+        - pg_isready -U lightberry -d lightberry
+      timeout: 5s
+    image: postgres:18
+    ports:
+      - "55432:5432"
+    restart: unless-stopped
+    volumes:
+      - ./local/postgres:/var/lib/postgresql/data
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otel-collector.yaml"]
+    volumes:
+      - ./grafana/otel-collector.yaml:/etc/otel-collector.yaml
+    ports:
+      - "4317:4317" # OTLP gRPC
+      - "4318:4318" # OTLP HTTP
+    depends_on:
+      - tempo
+      - prometheus
+      - loki
+
+  tempo:
+    image: grafana/tempo:2.10.1
+    depends_on:
+      - prometheus
+    command: ["-config.file=/etc/tempo.yaml", "-target=all"]
+    volumes:
+      - ./grafana/tempo.yaml:/etc/tempo.yaml
+    ports:
+      - "3200:3200"
+
+  prometheus:
+    image: prom/prometheus:latest
+    command:
+      [
+        "--config.file=/etc/prometheus/prometheus.yml",
+        "--enable-feature=exemplar-storage",
+        "--enable-feature=native-histograms",
+        "--web.enable-otlp-receiver",
+        "--web.enable-remote-write-receiver",
+      ]
+    volumes:
+      - ./grafana/prometheus.yaml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+
+  loki:
+    image: grafana/loki:latest
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./grafana/loki.yaml:/etc/loki/loki.yaml
+    ports:
+      - "3100:3100"
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin

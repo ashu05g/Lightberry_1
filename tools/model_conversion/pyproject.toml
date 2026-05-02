@@ -1,0 +1,15 @@
+[project]
+name = "model-conversion"
+version = "0.0.0"
+description = ""
+requires-python = ">=3.14"
+dependencies = [
+    "huggingface-hub>=1.11.0",
+    "netron>=9.0.1",
+    "onnx>=1.19.1",
+    "onnx-graphsurgeon>=0.6.1",
+    "onnxscript>=0.6.2",
+    "pytest>=8.4.2",
+    "torchaudio>=2.11.0",
+    "transformers>=5.5.4",
+]

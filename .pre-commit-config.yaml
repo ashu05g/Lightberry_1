@@ -1,0 +1,90 @@
+exclude: ^src/lightberry/v1 # Exclude Protobuf gencode
+repos:
+  - repo: local
+    hooks:
+      - id: format-docstrings
+        name: format Python docstrings
+        language: system
+        entry: uv run --dev python tools/format_docstrings.py
+        types: [python]
+      - id: ty
+        name: ty type checker
+        language: system
+        entry: uv run ty
+        args:
+          - check
+          - "--exclude=src/lightberry/v1/**"
+          - "--exclude=tools/model_conversion/**"
+        types: [python]
+        pass_filenames: false
+      - id: tach
+        name: tach
+        description: Validate package dependencies
+        entry: uv run --dev tach check
+        language: system
+        pass_filenames: false
+      - id: ast-grep
+        name: ast-grep scan
+        entry: sh tools/ast-grep-scan.sh
+        pass_filenames: false
+        language: system
+        args:
+          - --error
+          - --config=sgconfig.yml
+          - --report-style=rich
+          - --color=always
+        types: [python]
+      - id: thinking-agent-graphs
+        name: update thinking agent graph
+        language: system
+        entry: uv run src/brains_server/agents/thinking_agent.py
+        pass_filenames: false
+      - id: sqlfluff-fix
+        name: sqlfluff fix
+        description: Autoformat SQL files.
+        language: system
+        entry: uv run --dev sqlfluff fix --disable-progress-bar
+        types: [sql]
+      - id: sqlfluff-lint
+        name: sqlfluff lint
+        description: Lint SQL files.
+        language: system
+        entry: uv run --dev sqlfluff lint --disable-progress-bar
+        types: [sql]
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.9.25
+    hooks:
+      - id: uv-lock
+      - id: uv-export
+  - repo: https://github.com/Lightberry-Labs/build-tools
+    rev: 5fc951146bca1038aa92318a4e27e34dd8bbc868
+    hooks:
+      - id: prettier
+      - id: rustfmt
+      - id: clang-format
+      - id: replace-cstdlib
+      - id: terraform-fmt
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-case-conflict
+      - id: check-executables-have-shebangs
+      - id: check-toml
+      - id: check-xml
+      - id: check-yaml
+        args:
+          - --allow-multiple-documents
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: file-contents-sorter
+        files: (^\.gitignore)
+      - id: name-tests-test
+        args:
+          - --pytest-test-first
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.11
+    hooks:
+      - id: ruff-check
+        args:
+          - --fix
+      - id: ruff-format

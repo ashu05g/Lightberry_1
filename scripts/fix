@@ -1,0 +1,15 @@
+#!/bin/bash
+
+# We have to run twice in case automatic fixes are applied to see if the issues are resolved
+# This script is from https://github.com/Lightberry-Labs/build-tools
+
+function run-pre-commit {
+    prek run --files "$@" || prek run --files "$@"
+}
+
+if [ $# -eq 0 ]; then
+    cd "$(git rev-parse --show-toplevel)"
+    run-pre-commit $(git diff HEAD --name-only)
+else
+    run-pre-commit "$@"
+fi

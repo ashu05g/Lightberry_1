@@ -1,0 +1,79 @@
+# Ruff configuration (https://docs.astral.sh/ruff/configuration/).
+
+line-length = 120
+target-version = "py314"
+
+[format]
+docstring-code-format = true
+docstring-code-line-length = 120
+
+[lint]
+# Enable every stable Ruff rule, then trim categories that are irrelevant or incompatible.
+# See https://docs.astral.sh/ruff/linter/#rule-selection and https://docs.astral.sh/ruff/rules/
+select = ["ALL"]
+ignore = [
+  # Plugins for stacks we do not use (see https://docs.astral.sh/ruff/rules/).
+  "AIR", # Airflow
+  "DJ", # Django
+  "FAST", # FastAPI
+  "PD", # pandas-vet (no pandas in this project)
+  # Requires configured copyright headers (flake8-copyright).
+  "CPY",
+  # Implicit namespace layout under `src/` (see `tool.uv.build-backend.namespace` in pyproject).
+  "INP",
+  # Strict TODO/FIXME author + ticket policy; enable if you adopt that workflow.
+  "TD",
+  "TC", # Allow imports only used for type checking to be outside type checking blocks
+  "FIX002", # Disallow TODOs
+  "FBT001", # Allow boolean positional arguments in function definitions
+  "FBT002", # Allow boolean default positional arguments in function definitions
+  "FBT003", # Allow boolean positional values in function calls
+  # Incompatible with Ruff as the formatter (https://docs.astral.sh/ruff/formatter/#conflicting-lint-rules).
+  "ASYNC240", # async functions should not use Path
+  "C901", # Complexity check
+  "COM812", # missing-trailing-comma
+  "COM819", # prohibited-trailing-comma
+  "D100", # Missing docstring in public module
+  "D102", # Missing docstring in public method
+  "D103", # Missing docstring in public function
+  "D107", # Missing docstring in __init__
+  "D206", # docstring-tab-indentation
+  "D300", # triple-single-quotes
+  "E111", # indentation-with-invalid-multiple
+  "E114", # indentation-with-invalid-multiple-comment
+  "E117", # over-indented
+  "E501", # Line length
+  "EM101", # Exceptions must not use a string literal
+  "EM102", # Exception must not use an f-string literal, assign to variable first
+  "ISC002", # multi-line-implicit-string-concatenation
+  "PLR0911", # Too many return statements
+  "PLR0912", # Too many branches
+  "PLR0913", # Too many arguments in function definition
+  "PLR2004", # magic value check
+  "Q", # flake8-quotes (Q000–Q004)
+  "RUF006", # Untracked async create_task
+  "S101", # allow asserts
+  "S104", # binding to all interfaces
+  "S105", # hard coded passwords
+  "S603", # `subprocess` call: check for execution of untrusted input
+  "S607", # Process with partial executable path
+  "TRY003", # Avoid specifying long messages outside the exception class
+  "W191", # tab-indentation
+]
+
+[lint.per-file-ignores]
+"**/tests/**" = ["S", "D", "ARG", "ANN001", "ANN401", "SLF001"]
+"src/brains_server/db/*_generated.py" = ["D"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.isort]
+known-first-party = [
+  "brains_server",
+  "lightberry",
+  "lightberry_*",
+  "lightberry_service_utilities",
+  "orchestration_service",
+  "session_host_service",
+]

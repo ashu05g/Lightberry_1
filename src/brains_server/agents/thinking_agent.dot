@@ -1,0 +1,131 @@
+digraph thinking_agent {
+    rankdir="TB";
+    graph [fontname="Arial"];
+    node [fontname="Arial"];
+    edge [fontname="Arial"];
+    node_system_input__audio_input [label="audio_input", shape="oval"];
+    node_system_input__image_input [label="image_input", shape="oval"];
+    node_system_input__message_from_robot [label="message_from_robot", shape="oval"];
+    node_system_output__audio_output [label="audio_output", shape="oval"];
+    node_system_output__message_to_robot [label="message_to_robot", shape="oval"];
+    subgraph cluster_detection_enrichment {
+        label="detection_enrichment (DetectionEnrichmentTask)";
+        node_detection_enrichment__enrich_detections [label="enrich_detections", shape="box", docstring="Enrich detections with distance and gaze metrics.", subscriptions_json="[\"scene_description: Subscribe[lightberry.v1.scene_description_pb2.SceneDescription]\"]", publishers_json="[\"enriched_scene_description: Publisher[brains_server.brains.detection_enrichment_task.EnrichedSceneDescription]\"]"];
+    }
+    subgraph cluster_gaze_engagement {
+        label="gaze_engagement (GazeEngagementTask)";
+        node_gaze_engagement__process_scene_description [label="process_scene_description", shape="box", docstring="Summarize nearby gaze engagement for downstream decision-making.", subscriptions_json="[\"enriched_scene_description: Subscribe[brains_server.brains.detection_enrichment_task.EnrichedSceneDescription]\"]", publishers_json="[\"gaze_engagement: Publisher[brains_server.brains.message_types.GazeEngagementState]\"]"];
+    }
+    subgraph cluster_image_detection_aligner {
+        label="image_detection_aligner (ImageDetectionAlignerTask)";
+        node_image_detection_aligner__process_image [label="process_image", shape="box", docstring="Process a new image message.", subscriptions_json="[\"image: Subscribe[brains_server.brains.message_types.TimestampedImage]\"]", publishers_json="[\"output: Publisher[brains_server.brains.image_detection_aligner.ImageDetectionPair]\"]"];
+        node_image_detection_aligner__process_scene_description [label="process_scene_description", shape="box", docstring="Process a new scene description message.", subscriptions_json="[\"enriched_scene_description: Subscribe[brains_server.brains.detection_enrichment_task.EnrichedSceneDescription]\"]", publishers_json="[\"output: Publisher[brains_server.brains.image_detection_aligner.ImageDetectionPair]\"]"];
+    }
+    subgraph cluster_motor_cortex {
+        label="motor_cortex (MotorCortexTask)";
+        node_motor_cortex__handle_action_request [label="handle_action_request", shape="box", docstring="Execute a series of actions to fulfill the instruction.\n\nTakes a full instruction (e.g., \"Go forward then turn right and wave\") and executes multiple tool calls in\nsequence, waiting for each result before proceeding to the next step.\n\nArgs:\n    requested_action: The requested action containing instruction and reasoning.\n    tool_invocation: Publisher for tool invocation requests.", subscriptions_json="[\"requested_action: Subscribe[brains_server.brains.message_types.ActionRequest]\"]", publishers_json="[\"tool_invocation: Publisher[lightberry.v1.cloud_interface_pb2.CloudToRobotData]\"]"];
+        node_motor_cortex__process_tool_call_result [label="process_tool_call_result", shape="box", docstring="Process tool invocation results and resolve pending futures.\n\nArgs:\n    tool_invocation_response: Tool invocation response from the robot.\n    tool_invocation_result: Publisher for tool invocation results.", subscriptions_json="[\"tool_invocation_response: Subscribe[lightberry.v1.cloud_interface_pb2.ToolInvocationResponse]\"]", publishers_json="[\"tool_invocation_result: Publisher[brains_server.brains.message_types.ActionResult]\"]"];
+    }
+    subgraph cluster_output_gate {
+        label="output_gate (OutputGateTask)";
+        node_output_gate__drain_audio_and_actions [label="drain_audio_and_actions (timer)", shape="box", docstring="Timer event to drain audio and actions from the selected gate.", publishers_json="[\"accepted_output: Publisher[brains_server.brains.message_types.VerbalResponseDoneMessage]\", \"consumed_response_decision: Publisher[brains_server.brains.verbal_response_decider.ResponseDecisionMessage]\", \"new_character_id: Publisher[str]\", \"selected_action: Publisher[brains_server.brains.message_types.ActionRequest]\", \"selected_audio: Publisher[PcmAudioSamples]\"]"];
+        node_output_gate__on_response_decision [label="on_response_decision", shape="box", docstring="Store response decisions and select the appropriate gate to act on.", subscriptions_json="[\"response_decision: Subscribe[brains_server.brains.verbal_response_decider.ResponseDecisionMessage]\"]"];
+        node_output_gate__store_audio [label="store_audio", shape="box", docstring="Store an audio request with the associated gating data.", subscriptions_json="[\"audio_chunk: Subscribe[brains_server.brains.message_types.AudioChunkMessage]\"]"];
+        node_output_gate__store_verbal_response_done [label="store_verbal_response_done", shape="box", docstring="Store an action request with the associated gating data.", subscriptions_json="[\"verbal_response_done: Subscribe[brains_server.brains.message_types.VerbalResponseDoneMessage]\"]"];
+    }
+    subgraph cluster_person_recognition {
+        label="person_recognition (PersonRecognitionTask)";
+        node_person_recognition__process_aligned_image [label="process_aligned_image", shape="box", docstring="Process aligned image and detection data to identify people.\n\nArgs:\n    aligned: The aligned image and scene description data.\n    track_identities: Publisher to emit identification results.\n    message_to_robot: Publisher to send identity data to the robot.", subscriptions_json="[\"aligned: Subscribe[brains_server.brains.image_detection_aligner.ImageDetectionPair]\"]", publishers_json="[\"message_to_robot: Publisher[lightberry.v1.cloud_interface_pb2.CloudToRobotData]\", \"track_identities: Publisher[dict]\"]"];
+    }
+    subgraph cluster_robot_health {
+        label="robot_health (RobotHealthTask)";
+        node_robot_health__handle_robot_status [label="handle_robot_status", shape="box", docstring="Handle incoming robot status updates.", subscriptions_json="[\"robot_status: Subscribe[lightberry.v1.robot_status_pb2.RobotStatus]\"]", publishers_json="[\"health_status: Publisher[brains_server.brains.robot_health_task.RobotHealth]\"]"];
+        node_robot_health__populate_audio_buffer [label="populate_audio_buffer", shape="box", docstring="Populate the rolling audio buffer used by `publish_audio_health`.", subscriptions_json="[\"input_audio_chunk: Subscribe[PcmAudioSamples]\"]"];
+        node_robot_health__publish_audio_health [label="publish_audio_health (timer)", shape="box", docstring="Computes basic audio health metrics from input PCM audio.", publishers_json="[\"health_status: Publisher[brains_server.brains.robot_health_task.RobotHealth]\"]"];
+        node_robot_health__publish_video_health [label="publish_video_health (timer)", shape="box", docstring="Computes basic video health metrics from input video frames.", publishers_json="[\"health_status: Publisher[brains_server.brains.robot_health_task.RobotHealth]\"]"];
+        node_robot_health__recieve_video [label="recieve_video", shape="box", docstring="Receive video frames to track last received time.", subscriptions_json="[\"image: Subscribe[brains_server.brains.message_types.TimestampedImage]\"]"];
+    }
+    subgraph cluster_robot_message_splitter {
+        label="robot_message_splitter (RobotMessageSplitterTask)";
+        node_robot_message_splitter__split_message [label="split_message", shape="box", docstring="Publish one typed output based on the `event` oneof payload.\n\nMake sure to keep this in sync with the `RobotToCloudData` oneof payloads in `lightberry.v1.cloud_interface_pb2`.", subscriptions_json="[\"message_from_robot: Subscribe[lightberry.v1.cloud_interface_pb2.RobotToCloudData]\"]", publishers_json="[\"robot_status: Publisher[lightberry.v1.robot_status_pb2.RobotStatus]\", \"scene_description: Publisher[lightberry.v1.scene_description_pb2.SceneDescription]\", \"tool_invocation_response: Publisher[lightberry.v1.cloud_interface_pb2.ToolInvocationResponse]\"]"];
+    }
+    subgraph cluster_scene_state {
+        label="scene_state (SceneStateTask)";
+        node_scene_state__on_track_identities [label="on_track_identities", shape="box", docstring="Process a new set of track identities.", subscriptions_json="[\"track_identities: Subscribe[dict]\"]", publishers_json="[\"scene_delta: Publisher[brains_server.brains.message_types.TextualSceneState]\"]"];
+        node_scene_state__process_robot_status [label="process_robot_status", shape="box", docstring="Process robot status updates for mode and battery changes.", subscriptions_json="[\"robot_status: Subscribe[lightberry.v1.robot_status_pb2.RobotStatus]\"]", publishers_json="[\"scene_delta: Publisher[brains_server.brains.message_types.TextualSceneState]\"]"];
+        node_scene_state__process_scene_description [label="process_scene_description", shape="box", docstring="Process a new scene description message.", subscriptions_json="[\"enriched_scene_description: Subscribe[brains_server.brains.detection_enrichment_task.EnrichedSceneDescription]\"]", publishers_json="[\"scene_delta: Publisher[brains_server.brains.message_types.TextualSceneState]\"]"];
+    }
+    subgraph cluster_text_to_speech {
+        label="text_to_speech (TextToSpeechTask)";
+        node_text_to_speech__create_speech [label="create_speech", shape="box", docstring="Process a chunk of output text for voice generation.\n\nTrickles audio to the device to avoid accumulating a large buffer that cannot be cancelled.", subscriptions_json="[\"input_text_chunk: Subscribe[brains_server.brains.message_types.RobotVoiceOutput]\"]", publishers_json="[\"output_audio_chunk: Publisher[brains_server.brains.message_types.AudioChunkMessage]\"]"];
+    }
+    subgraph cluster_transcription {
+        label="transcription (TranscriptionTask)";
+        node_transcription__keep_alive [label="keep_alive (timer)", shape="box"];
+        node_transcription__transcribe_audio_chunk [label="transcribe_audio_chunk", shape="box", docstring="Process a chunk of audio for transcription.", subscriptions_json="[\"input_audio_chunk: Subscribe[PcmAudioSamples]\"]"];
+        node_transcription [label="transcription", shape="box"];
+        node_transcription__update_character_id [label="update_character_id", shape="box", docstring="Update the active character ID for transcript metadata.", subscriptions_json="[\"new_character_id: Subscribe[str]\"]"];
+    }
+    subgraph cluster_verbal_response {
+        label="verbal_response (VerbalResponseTask)";
+        node_verbal_response__generate_verbal_response [label="generate_verbal_response", shape="box", docstring="Respond to a user's verbal input.", subscriptions_json="[\"latest_aligned: SubscribeOptional[brains_server.brains.image_detection_aligner.ImageDetectionPair]\", \"latest_image: SubscribeOptional[brains_server.brains.message_types.TimestampedImage]\", \"latest_track_identities: SubscribeOptional[dict]\", \"verbal_input: Subscribe[brains_server.brains.message_types.Transcript]\"]", publishers_json="[\"face_registered: Publisher[str]\", \"response: Publisher[brains_server.brains.message_types.RobotVoiceOutput]\", \"verbal_response_done: Publisher[brains_server.brains.message_types.VerbalResponseDoneMessage]\"]"];
+        node_verbal_response__handle_gate_acceptance [label="handle_gate_acceptance", shape="box", docstring="Handle feedback from the response gating task.", subscriptions_json="[\"accepted_output: Subscribe[brains_server.brains.message_types.VerbalResponseDoneMessage]\"]"];
+        node_verbal_response__update_scene_state [label="update_scene_state", shape="box", docstring="Update the latest scene state.", subscriptions_json="[\"scene_state: Subscribe[brains_server.brains.message_types.TextualSceneState]\"]"];
+    }
+    subgraph cluster_verbal_response_decider {
+        label="verbal_response_decider (VerbalResponseDeciderBrain)";
+        node_verbal_response_decider__handle_gate_feedback [label="handle_gate_feedback", shape="box", docstring="Track whether a previously proposed decision was consumed by output gating.", subscriptions_json="[\"response_decision_feedback: Subscribe[brains_server.brains.verbal_response_decider.ResponseDecisionMessage]\"]"];
+        node_verbal_response_decider__on_character_change [label="on_character_change", shape="box", docstring="Handle a robot character change event.", subscriptions_json="[\"new_character_id: Subscribe[str]\"]"];
+        node_verbal_response_decider__process_transcript [label="process_transcript", shape="box", docstring="Process a transcript and decide what the robot should do.", subscriptions_json="[\"gaze_engagement: SubscribeOptional[brains_server.brains.message_types.GazeEngagementState]\", \"verbal_input: Subscribe[brains_server.brains.message_types.Transcript]\"]", publishers_json="[\"response_decided: Publisher[brains_server.brains.verbal_response_decider.ResponseDecisionMessage]\"]"];
+        node_verbal_response_decider__record_accepted_output [label="record_accepted_output", shape="box", docstring="Append a robot response to the conversation log when the output gate accepts it.", subscriptions_json="[\"last_accepted_output: Subscribe[brains_server.brains.message_types.VerbalResponseDoneMessage]\"]"];
+    }
+    subgraph cluster_visual_summary_generator {
+        label="visual_summary_generator (VisualSummaryGenerator)";
+        node_visual_summary_generator__process_transcript [label="process_transcript", shape="box", docstring="Process an image whenever a new transcript comes in.", subscriptions_json="[\"latest_image: SubscribeOptional[brains_server.brains.message_types.TimestampedImage]\", \"verbal_input: Subscribe[brains_server.brains.message_types.Transcript]\"]"];
+    }
+    subgraph cluster_voice_activity_detection {
+        label="voice_activity_detection (VoiceActivityDetectionTask)";
+        node_voice_activity_detection__detect_voice_activity [label="detect_voice_activity", shape="box", docstring="Detect voice activity in incoming PCM audio.", subscriptions_json="[\"input_audio_chunk: Subscribe[PcmAudioSamples]\"]", publishers_json="[\"voice_activity_result: Publisher[brains_server.brains.voice_activity_detection_task.VoiceActivityDetectionResult]\"]"];
+    }
+    node_detection_enrichment__enrich_detections -> node_gaze_engagement__process_scene_description [label="enriched_scene_description", source_channel="enriched_scene_description"];
+    node_detection_enrichment__enrich_detections -> node_image_detection_aligner__process_scene_description [label="enriched_scene_description", source_channel="enriched_scene_description"];
+    node_detection_enrichment__enrich_detections -> node_scene_state__process_scene_description [label="enriched_scene_description", source_channel="enriched_scene_description"];
+    node_gaze_engagement__process_scene_description -> node_verbal_response_decider__process_transcript [label="gaze_engagement", source_channel="gaze_engagement", style="dashed"];
+    node_image_detection_aligner__process_image -> node_person_recognition__process_aligned_image [label="aligned", source_channel="output"];
+    node_image_detection_aligner__process_image -> node_verbal_response__generate_verbal_response [label="latest_aligned", source_channel="output", style="dashed"];
+    node_image_detection_aligner__process_scene_description -> node_person_recognition__process_aligned_image [label="aligned", source_channel="output"];
+    node_image_detection_aligner__process_scene_description -> node_verbal_response__generate_verbal_response [label="latest_aligned", source_channel="output", style="dashed"];
+    node_motor_cortex__handle_action_request -> node_system_output__message_to_robot [label="message_to_robot"];
+    node_output_gate__drain_audio_and_actions -> node_motor_cortex__handle_action_request [label="requested_action", source_channel="selected_action"];
+    node_output_gate__drain_audio_and_actions -> node_system_output__audio_output [label="audio_output"];
+    node_output_gate__drain_audio_and_actions -> node_transcription__update_character_id [label="new_character_id", source_channel="new_character_id"];
+    node_output_gate__drain_audio_and_actions -> node_verbal_response__handle_gate_acceptance [label="accepted_output", source_channel="accepted_output"];
+    node_output_gate__drain_audio_and_actions -> node_verbal_response_decider__handle_gate_feedback [label="response_decision_feedback", source_channel="consumed_response_decision"];
+    node_output_gate__drain_audio_and_actions -> node_verbal_response_decider__on_character_change [label="new_character_id", source_channel="new_character_id"];
+    node_output_gate__drain_audio_and_actions -> node_verbal_response_decider__record_accepted_output [label="last_accepted_output", source_channel="accepted_output"];
+    node_person_recognition__process_aligned_image -> node_scene_state__on_track_identities [label="track_identities", source_channel="track_identities"];
+    node_person_recognition__process_aligned_image -> node_system_output__message_to_robot [label="message_to_robot"];
+    node_person_recognition__process_aligned_image -> node_verbal_response__generate_verbal_response [label="latest_track_identities", source_channel="track_identities", style="dashed"];
+    node_robot_message_splitter__split_message -> node_detection_enrichment__enrich_detections [label="scene_description", source_channel="scene_description"];
+    node_robot_message_splitter__split_message -> node_motor_cortex__process_tool_call_result [label="tool_invocation_response", source_channel="tool_invocation_response"];
+    node_robot_message_splitter__split_message -> node_robot_health__handle_robot_status [label="robot_status", source_channel="robot_status"];
+    node_robot_message_splitter__split_message -> node_scene_state__process_robot_status [label="robot_status", source_channel="robot_status"];
+    node_scene_state__on_track_identities -> node_verbal_response__update_scene_state [label="scene_state", source_channel="scene_delta"];
+    node_scene_state__process_robot_status -> node_verbal_response__update_scene_state [label="scene_state", source_channel="scene_delta"];
+    node_scene_state__process_scene_description -> node_verbal_response__update_scene_state [label="scene_state", source_channel="scene_delta"];
+    node_system_input__audio_input -> node_robot_health__populate_audio_buffer [label="input_audio_chunk"];
+    node_system_input__audio_input -> node_transcription__transcribe_audio_chunk [label="input_audio_chunk"];
+    node_system_input__audio_input -> node_voice_activity_detection__detect_voice_activity [label="input_audio_chunk"];
+    node_system_input__image_input -> node_image_detection_aligner__process_image [label="image"];
+    node_system_input__image_input -> node_robot_health__recieve_video [label="image"];
+    node_system_input__image_input -> node_verbal_response__generate_verbal_response [label="latest_image", style="dashed"];
+    node_system_input__image_input -> node_visual_summary_generator__process_transcript [label="latest_image", style="dashed"];
+    node_system_input__message_from_robot -> node_robot_message_splitter__split_message [label="message_from_robot"];
+    node_text_to_speech__create_speech -> node_output_gate__store_audio [label="audio_chunk", source_channel="output_audio_chunk"];
+    node_transcription -> node_verbal_response__generate_verbal_response [label="verbal_input", source_channel="transcripts"];
+    node_transcription -> node_verbal_response_decider__process_transcript [label="verbal_input", source_channel="transcripts"];
+    node_transcription -> node_visual_summary_generator__process_transcript [label="verbal_input", source_channel="transcripts"];
+    node_verbal_response__generate_verbal_response -> node_output_gate__store_verbal_response_done [label="verbal_response_done", source_channel="verbal_response_done"];
+    node_verbal_response__generate_verbal_response -> node_text_to_speech__create_speech [label="input_text_chunk", source_channel="response"];
+    node_verbal_response_decider__process_transcript -> node_output_gate__on_response_decision [label="response_decision", source_channel="response_decided"];
+}

@@ -1,0 +1,49 @@
+id: inline-single-use-named-argument
+valid:
+  - |
+    group_references = _discover_managed_instance_group_references(
+      project_id,
+      regions_client=RegionsClient(),
+    )
+  # This is valid because the assignment is not adjacent to the call.
+  - |
+    regions_client = RegionsClient()
+    print(regions_client)
+    group_references = _discover_managed_instance_group_references(
+      regions_client=regions_client,
+    )
+  # This is valid because the keyword argument name differs from the variable name.
+  - |
+    regions_client = RegionsClient()
+    group_references = _discover_managed_instance_group_references(
+      client=regions_client,
+    )
+  # This is valid because the variable is used again after the call.
+  - |
+    regional_group_manager_client = RegionInstanceGroupManagersClient()
+    group_references = _discover_managed_instance_group_references(
+      regional_group_manager_client=regional_group_manager_client,
+    )
+    _discover_session_hosts_for_group(regional_group_manager_client=regional_group_manager_client)
+  # This is valid because the expression uses await.
+  - |
+    host = await _resolve_production_host_async(project_id)
+    production_database_config = _build_production_database_config(host=host)
+invalid:
+  - |
+    regions_client = RegionsClient()
+    group_references = _discover_managed_instance_group_references(
+      project_id,
+      regions_client=regions_client,
+    )
+  - |
+    photo_taken_at_ns = aligned.timestamp_ns
+    search_result = await people_search_service.search_person(
+      photo_taken_at_ns=photo_taken_at_ns,
+    )
+  - |
+    confidence = 1.0 / len(track_ids_in_frame)
+    CreateUtteranceSpeakerCandidateInput(confidence=confidence)
+  - |
+    return_value = mock_streaming_response([create_stop_chunk()])
+    completion_mock = AsyncMock(return_value=return_value)

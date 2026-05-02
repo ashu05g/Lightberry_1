@@ -1,0 +1,73 @@
+# GitHub Actions workflow runs pre-commit checks on pull requests
+
+name: Pre-commit checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Cancel in-progress runs when a new workflow with the same group name is triggered
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prek:
+    permissions:
+      contents: "read"
+      id-token: "write"
+      checks: "write"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: lightberryserverprod
+          workload_identity_provider: projects/111258429946/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-artifact-registry@lightberryserverprod.iam.gserviceaccount.com
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version-file: ".python-version"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: prek@0.2.28
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: prek cache
+        uses: actions/cache@v4.3.0
+        with:
+          path: |
+            ~/.cache/prek
+          key: prek-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.pre-commit-config.yaml') }}|
+      - name: Run prek
+        run: |
+          git credential-cache --timeout=300 store <<EOF
+          protocol=https
+          host=github.com
+          username=x-access-token
+          password=${{ secrets.BUILD_TOOLS_GITHUB_TOKEN }}
+          EOF
+          git config --global credential.helper "cache --timeout=300"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+          export UV_INDEX_LIGHTBERRY_USERNAME=oauth2accesstoken
+          export UV_INDEX_LIGHTBERRY_PASSWORD="$(gcloud auth print-access-token)"
+
+          uv sync --locked --group=srt --dev
+          prek run --show-diff-on-failure --color=always --all-files
+      - name: Run pytest
+        run: |
+          export UV_INDEX_LIGHTBERRY_USERNAME=oauth2accesstoken
+          export UV_INDEX_LIGHTBERRY_PASSWORD="$(gcloud auth print-access-token)"
+
+          uv run pytest --doctest-modules --ignore=src/brains_server/server/local_session.py --ignore=src/brains_server/server/standalone_srt_session.py --ignore=src/brains_server/server/standalone_webrtc_session.py --junit-xml=pytest-results.xml src/
+      - name: Publish test results
+        uses: enricomi/publish-unit-test-result-action@v2
+        if: always()
+        with:
+          files: pytest-results.xml
+          comment_mode: off

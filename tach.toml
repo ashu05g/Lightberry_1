@@ -1,0 +1,76 @@
+interfaces = []
+exclude = [
+    "**/*__pycache__",
+    "**/*egg-info",
+    "**/docs",
+    "**/tests",
+    "**/venv",
+]
+source_roots = [
+    "src",
+]
+
+[[modules]]
+path = "lightberry_service_utilities"
+depends_on = []
+
+[[modules]]
+path = "brains_server.db"
+depends_on = ["brains_server.platforms", "lightberry_service_utilities"]
+
+[[modules]]
+path = "brains_server.agents"
+depends_on = ["brains_server.brains", "brains_server.db", "brains_server.logging", "brains_server.platforms", "brains_server.task_system", "brains_server.external_services", "brains_server.utils"]
+
+[[modules]]
+path = "brains_server.external_services"
+depends_on = [
+    "brains_server.platforms",
+    "brains_server.brains",
+    "brains_server.db",
+    "lightberry_service_utilities", "brains_server.utils",
+]
+
+[[modules]]
+path = "brains_server.logging"
+depends_on = ["brains_server.brains", "brains_server.external_services", "brains_server.utils"]
+
+[[modules]]
+path = "brains_server.ui"
+depends_on = []
+
+[[modules]]
+path = "brains_server.brains"
+depends_on = ["brains_server.external_services", "brains_server.task_system", "brains_server.utils", "brains_server.logging", "brains_server.db"]
+
+[[modules]]
+path = "brains_server.server"
+depends_on = ["brains_server.db", "brains_server.brains", "brains_server.sound_effects", "brains_server.external_services", "brains_server.utils", "brains_server.logging", "brains_server.agents", "brains_server.platforms", "lightberry_service_utilities"]
+
+[[modules]]
+path = "brains_server.task_system"
+depends_on = ["brains_server.logging", "brains_server.external_services"]
+
+[[modules]]
+path = "brains_server.platforms"
+depends_on = []
+
+[[modules]]
+path = "brains_server.sound_effects"
+depends_on = ["brains_server.utils"]
+
+[[modules]]
+path = "brains_server.utils"
+depends_on = []
+
+[[modules]]
+path = "session_host_service.models"
+depends_on = []
+
+[[modules]]
+path = "session_host_service.client"
+depends_on = ["session_host_service.models"]
+
+[[modules]]
+path = "session_host_service.repository_workspace"
+depends_on = []

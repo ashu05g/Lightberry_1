@@ -1,0 +1,11 @@
+id: prefer-asyncio-get-running-loop
+valid:
+  - |
+    loop = asyncio.get_running_loop()
+  - |
+    asyncio.get_running_loop().time()
+invalid:
+  - |
+    asyncio.get_event_loop().time()
+  - |
+    loop = asyncio.get_event_loop()

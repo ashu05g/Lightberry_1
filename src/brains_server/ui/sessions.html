@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Sessions</title>
+    <style>
+      body {
+        background: #0f172a;
+        color: #e2e8f0;
+        font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+        padding: 40px;
+      }
+
+      h1 {
+        font-size: 1.3rem;
+        margin-bottom: 20px;
+      }
+
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 8px 16px;
+        border-bottom: 1px solid #1e293b;
+      }
+
+      th {
+        color: #94a3b8;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+      }
+
+      a {
+        color: #38bdf8;
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      .session-id {
+        font-family: monospace;
+        font-size: 13px;
+      }
+
+      .status-active {
+        color: #22c55e;
+      }
+
+      .status-saved {
+        color: #fb923c;
+      }
+
+      .status-ended {
+        color: #64748b;
+      }
+
+      .row-ended {
+        opacity: 0.7;
+      }
+
+      .empty-message {
+        color: #64748b;
+      }
+
+      .sign-out {
+        position: fixed;
+        top: 0;
+        right: 0;
+        padding: 12px 20px;
+        font-size: 12px;
+        color: #64748b;
+      }
+    </style>
+    <meta http-equiv="refresh" content="5" />
+  </head>
+  <body>
+    <div class="sign-out">
+      <a href="/auth/logout">sign out</a>
+    </div>
+    <h1>Sessions ({{total}})</h1>
+    <table>
+      <tr>
+        <th>Session</th>
+        <th>Time</th>
+        <th>Status</th>
+        <th>Logs</th>
+      </tr>
+      {{rows}}
+    </table>
+  </body>
+</html>

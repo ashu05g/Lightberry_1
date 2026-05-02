@@ -1,0 +1,6 @@
+-- Migration: {{ migration_name }}
+-- Id: {{ migration_id }}
+-- Generated at: {{ generated_at }}
+-- This file runs inside a single transaction.
+
+-- Write upgrade SQL here.

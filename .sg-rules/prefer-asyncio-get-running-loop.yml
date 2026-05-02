@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: prefer-asyncio-get-running-loop
+language: python
+severity: hint
+description: "Prefer `asyncio.get_running_loop()` when a running loop is required; `get_event_loop()` is legacy and behaves differently when no loop is running."
+
+rule:
+  pattern: asyncio.get_event_loop()
+fix: asyncio.get_running_loop()

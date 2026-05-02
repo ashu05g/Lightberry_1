@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+    <title>Orchestrator status</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 2rem;
+        line-height: 1.4;
+      }
+
+      h1 {
+        font-size: 1.35rem;
+      }
+
+      section {
+        margin-bottom: 1.5rem;
+        border: 1px solid #ccc;
+        padding: 1rem;
+        border-radius: 8px;
+      }
+
+      .group-heading {
+        margin: 0 0 0.8rem;
+      }
+
+      .host-card {
+        border-top: 1px dashed #ddd;
+        margin-top: 0.75rem;
+        padding-top: 0.75rem;
+      }
+
+      .host-card:first-of-type {
+        border-top: 0;
+        margin-top: 0;
+        padding-top: 0;
+      }
+
+      .host-url {
+        font-weight: 600;
+        word-break: break-all;
+      }
+
+      .error {
+        color: #b00020;
+      }
+
+      ul {
+        margin: 0.5rem 0 0;
+        padding-left: 1.25rem;
+      }
+
+      .empty {
+        color: #666;
+        font-style: italic;
+      }
+
+      footer {
+        margin-top: 2rem;
+        font-size: 0.85rem;
+        color: #555;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>Orchestrator</h1>
+    <p>Session host instances and running sessions.</p>
+    {% if recorded_assignments %}
+    <section>
+      <h2>Sessions assigned by this orchestrator</h2>
+      <ul>
+        {% for session_id, host_url in recorded_assignments.items() %}
+        <li><code>{{ session_id }}</code> &rarr; {{ host_url }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %} {% for group in host_groups %}
+    <section>
+      <h2 class="group-heading">
+        Instance group: {% if group.console_url %}
+        <a
+          href="{{ group.console_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          ><code>{{ group.name }}</code></a
+        >
+        {% else %}
+        <code>{{ group.name }}</code>
+        {% endif %}
+      </h2>
+      {% for host in group.hosts %}
+      <div class="host-card">
+        <p class="host-url">{{ host.base_url }}</p>
+        {% if host.availability_zone %}
+        <p class="zone">Zone: <code>{{ host.availability_zone }}</code></p>
+        {% endif %} {% if host.error %}
+        <p class="error">{{ host.error }}</p>
+        {% elif host.sessions | length == 0 %}
+        <p class="empty">No running sessions.</p>
+        {% else %}
+        <ul>
+          {% for session_id in host.sessions %}
+          <li>{{ session_id }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endfor %}
+    <footer>
+      Auto-refresh: add <code>?refresh=30</code> to the URL (seconds).
+    </footer>
+  </body>
+</html>

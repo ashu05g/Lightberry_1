@@ -1,0 +1,6 @@
+ruleDirs:
+  - .sg-rules
+testConfigs:
+  - testDir: .sg-rules-tests
+utilDirs:
+  - .sg-rules-utilities

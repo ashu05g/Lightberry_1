@@ -1,0 +1,20 @@
+id: use-walrus-operator-in-none-check-conditional-return
+valid:
+  - |
+    return int(resource_id) if (resource_id := getattr(resource, "id", None)) is not None else None
+  # This is valid because the assignment is not adjacent to the return.
+  - |
+    resource_id = getattr(resource, "id", None)
+    print(resource_id)
+    return int(resource_id) if resource_id is not None else None
+  # This is valid because resource_id is being used to shorten the condition, but is never itself used.
+  - |
+    resource_id = getattr(resource, "id", None)
+    return 1 if resource_id is not None else None
+invalid:
+  - |
+    resource_id = getattr(resource, "id", None)
+    return int(resource_id) if resource_id is not None else None
+  - |
+    resource_id = getattr(resource, "id", None)
+    return resource_id if resource_id is not None else None

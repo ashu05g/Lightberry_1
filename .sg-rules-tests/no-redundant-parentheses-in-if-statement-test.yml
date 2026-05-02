@@ -1,0 +1,21 @@
+id: no-redundant-parentheses-in-if-statement
+valid:
+  - |
+    if len(git_args) > 1:
+      return f"git worktree {git_args[1]}"
+  - |
+    if (lambda value: value):
+      return "present"
+  - |
+    if (
+      value
+      and enabled
+    ):
+      return "present"
+invalid:
+  - |
+    if (len(git_args) > 1):
+      return f"git worktree {git_args[1]}"
+  - |
+    if (value := get_value()):
+      return "present"

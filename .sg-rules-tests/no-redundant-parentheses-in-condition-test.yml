@@ -1,0 +1,21 @@
+id: no-redundant-parentheses-in-conditional-expression
+valid:
+  - |
+    return f"git worktree {git_args[1]}" if len(git_args) > 1 else "git worktree"
+  - |
+    return "present" if (value := get_value()) else "missing"
+  - |
+    return "present" if (lambda value: value) else "missing"
+  - |
+    return "present" if (a, b) else "missing"
+  - |
+    if len(git_args) > 1:
+      return f"git worktree {git_args[1]}"
+  - |
+    if (lambda value: value):
+      return "present"
+invalid:
+  - |
+    return f"git worktree {git_args[1]}" if (len(git_args) > 1) else "git worktree"
+  - |
+    return "present" if (value and enabled) else "missing"
